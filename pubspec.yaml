@@ -41,7 +41,7 @@ dependencies:
   # Dùng zxing (Camera1 API) trên Android thay vì CameraX/MLKit vì các máy đời thấp
   # (ví dụ Oppo A5i, chip MediaTek cũ, camera2 ở mức LEGACY) thường bị lỗi
   # "genericError" khi mở camera bằng CameraX.
-  qr_code_scanner_plus: ^2.2.0
+  qr_code_scanner_plus: ">=2.0.10 <3.0.0"
 
 dev_dependencies:
   flutter_test:
