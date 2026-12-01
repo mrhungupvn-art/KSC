@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -18,10 +19,17 @@ jobs:
           distribution: "zulu"
           java-version: "17"
 
+      # Ghim cố định phiên bản Flutter để build không bị vỡ khi Flutter "stable"
+      # đổi lớn (AGP 9 / built-in Kotlin làm hỏng nhiều plugin Android cũ).
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: "3.35.7"
           channel: "stable"
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
 
       - name: Generate Android platform project (only if missing)
         run: |
@@ -47,23 +55,38 @@ jobs:
           )
 
           if "android.permission.INTERNET" not in content:
-              content = re.sub(r"(<manifest[^>]*>)", r"\1\n" + permissions, content, count=1)
+              content = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + "\n" + permissions, content, count=1)
               with open(path, "w", encoding="utf-8") as f:
                   f.write(content)
-              print("Đã thêm quyền vào AndroidManifest.xml")
+              print("Da them quyen vao AndroidManifest.xml")
           else:
-              print("AndroidManifest.xml đã có quyền cần thiết, bỏ qua.")
+              print("AndroidManifest.xml da co quyen can thiet, bo qua.")
           PYEOF
 
       - name: Get Flutter packages
         run: flutter pub get
 
+      # Chỉ để xem lỗi/cảnh báo code, không chặn build.
+      - name: Analyze (không chặn build)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ksc-app-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 30
+
+      - name: Upload build log (khi lỗi)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
